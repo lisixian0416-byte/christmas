@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import {readFileSync, statSync} from 'node:fs';
 import {Script,createContext} from 'node:vm';
 
-const read=p=>readFileSync('docs/'+p,'utf8');
-const file=p=>assert.ok(statSync('docs/'+p).size>0,p);
+const asset=p=>'docs/'+p.split('?')[0];
+const read=p=>readFileSync(asset(p),'utf8');
+const file=p=>assert.ok(statSync(asset(p)).size>0,p);
 const doc=read('index.html');
 const scripts=Array.from(doc.matchAll(/<script defer src="([^"]+)"/g),m=>m[1]);
 assert.equal(scripts.length,8);
@@ -226,4 +227,93 @@ bus.hoofbeat(2,0,1);
 assert.equal(scheduled.length,80);
 bus.leaveRide();
 
-console.log('Pass: instant-print crops and corners, gait timing / audio scheduling, assets, script loading, 7 routes, 1,000 unique decks, 1,728 dinner menus, ground motion and root projection at 4 sizes, bilingual text and shared links.');
+// Exercise the actual fountain event handlers and animation with a virtual clock.
+function testFountain(width=1440,height=900) {
+  const effects=[], frames=[], splashes=[];
+  const size=Math.min(194,Math.max(120,Math.min(height*.21,width*.36)));
+  const coin={style:{},offsetWidth:size,classList:new Set(),contains:el=>el===coin,
+    setPointerCapture(id){this.captured=id;},
+    getBoundingClientRect:()=>({left:(width-size)/2,top:height*.8-size,width:size,height:size})};
+  const zone={append:el=>splashes.push(el),clientHeight:height,
+    getBoundingClientRect:()=>({left:0,top:0,width,height})};
+  const form={style:{}}, input={blur(){}}, engraved={classList:{toggle(){}}};
+  const elements={'.projectile':coin,'.trevi':zone,'.wish-form':form,'#wish':input,'.engraved':engraved,button:{}};
+  const context=createContext({$:key=>elements[key],T:zh=>zh,head:()=>'',scene(){},
+    document:{createElement:()=>({style:{}})},matchMedia:()=>({matches:true}),
+    sound:{effect:name=>effects.push(name)},performance:{now:()=>0},
+    loop:fn=>frames.push(fn),later:fn=>fn(),clamp:evaluate('clamp'),reduced:{matches:false}});
+  new Script(read('js/post.js')+'\nfountain();').runInContext(context);
+  const event=(x,y,t,mods={})=>({clientX:x,clientY:y,timeStamp:t,
+    pointerId:1,pointerType:'mouse',button:0,buttons:1,isPrimary:true,target:coin,preventDefault(){},...mods});
+  function land(){
+    assert.deepEqual(effects,['coin']);
+    assert.equal(frames.length,1);
+    let peak=0;
+    for(let ms=0;ms<2400;ms+=16){
+      const done=frames[0](ms)===false;
+      assert.doesNotMatch(coin.style.transform,/NaN|Infinity/);
+      const [,y]=coin.style.transform.match(/translate3d\([^,]+,([^p]+)px/);
+      peak=Math.min(peak,Number(y));
+      if(done)break;
+    }
+    assert.deepEqual(effects,['coin','splash']);
+    assert.equal(splashes.length,1);
+    assert.match(form.innerHTML,/再许一个愿/);
+    assert.ok(coin.hidden && !form.inert);
+    const [,x,y]=splashes[0].style.cssText.match(/left:([\d.]+)px;top:([\d.]+)px/);
+    assert.ok(x>0 && x<width && y>.8*height && y<height);
+    return {peak,x:Number(x)};
+  }
+  return {coin,zone,input,form,engraved,effects,event,land};
+}
+{
+  const {coin,zone,event,effects,land}=testFountain();
+  coin.onpointerdown(event(0,0,0));
+  zone.onpointermove(event(9,-24,23));
+  assert.deepEqual(effects,['coin']); // No text or release required.
+  zone.onpointerup(event(100,-450,60));
+  coin.onclick();
+  const fast=land();
+  const slow=testFountain();
+  slow.input.value='岁岁平安';
+  slow.input.oninput();
+  assert.equal(slow.engraved.textContent,slow.input.value);
+  slow.coin.onpointerdown(event(0,0,0));
+  for(let i=1;i<=12;i++)slow.zone.onpointermove(event(-i*2,-i*5,i*45));
+  const gentle=slow.land();
+  assert.ok(fast.peak<gentle.peak && fast.x>720 && gentle.x<720);
+}
+{
+  const {coin,zone,event,effects,land}=testFountain();
+  zone.onpointermove(event(0,0,0,{buttons:0}));
+  zone.onpointermove(event(0,-80,10,{buttons:0,target:zone}));
+  assert.equal(effects.length,0); // Merely passing through the coin.
+  zone.onpointermove(event(0,0,100,{buttons:0}));
+  zone.onpointermove(event(-75,-320,280,{buttons:0,target:zone}));
+  assert.ok(land().x<720);
+}
+for(const method of ['held','release','short','tap','wheel','keyboard','form','touch']){
+  const {coin,zone,form,event,effects,land}=testFountain(390,844);
+  coin.onpointerdown(event(0,0,0));
+  zone.onpointermove(event(0,-90,25,{pointerId:2}));
+  coin.onpointercancel(event(0,0,30));
+  assert.equal(effects.length,0);
+  if(method==='wheel'){
+    const scroll={deltaX:0,deltaY:-60,deltaMode:0};
+    coin.onwheel(event(0,0,40,{...scroll,ctrlKey:true}));
+    assert.equal(effects.length,0);
+    coin.onwheel(event(0,0,60,scroll));
+  }else if(method==='keyboard')coin.onclick();
+  else if(method==='form')form.onsubmit(event(0,0,40));
+  else{
+    const pointerType=method==='touch'?'touch':'mouse';
+    coin.onpointerdown(event(0,0,40,{pointerType}));
+    if(method==='held')zone.onpointermove(event(0,-26,1100));
+    if(method==='touch')zone.onpointermove(event(12,-49,75,{pointerType}));
+    if(method==='short')zone.onpointermove(event(1,-8,80));
+    if(['short','tap','release'].includes(method))
+      zone.onpointerup(event(0,method==='release'?-250:method==='short'?-8:0,94,{buttons:0}));
+  }
+  land();
+}
+console.log('Pass: coin gestures and landings, instant-print crops and corners, gait timing / audio scheduling, assets, script loading, 7 routes, 1,000 unique decks, 1,728 dinner menus, ground motion and root projection at 4 sizes, bilingual text and shared links.');

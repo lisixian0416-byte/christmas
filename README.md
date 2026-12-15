@@ -24,7 +24,7 @@ Visit [localhost:8000](http://localhost:8000). The project has no build step, th
 | --- | --- |
 | Christmas square | Watch the snow and tree lights. Toggle the original instrumental score. Choose a chapter or change languages. |
 | Christmas post | Enter a message and, optionally, a recipient. Stamp and seal the note, drag the envelope to turn it over, then copy its link or open a prefilled email draft. Guests open the red seal to read it. |
-| Trevi Fountain | Engrave a short wish. Flick the coin to control its launch direction, speed, spin and splash location. The toss button also works from the keyboard. |
+| Trevi Fountain | Type a wish or make one silently. Rest the pointer on the coin and flick upwards, drag it up, scroll over it or click it. On a touchscreen, flick or tap. Speed and angle affect the arc, spin and landing. The toss button also works from the keyboard. |
 | Christmas tree | Choose a bauble, star, bow, snowflake, light strand or local photo. Drag or use the arrow keys to crop a photo and adjust its zoom inside a wide instant-print frame. Tap a branch or drag from the tray. Move items, drag them off the tree, undo, clear or save a PNG. With the canvas focused, use the arrow keys and Enter. |
 | Under the tree | Choose a parcel, drag to tear off its wrapping and tap the lid. A button can also tear the paper. Open 18 different virtual gifts, revisit the collection and start a fresh round. |
 | Christmas dinner | Pick a starter, soup, three different mains, a side and one dessert from 16 Christmas dishes. Edit the menu, add the time and venue, download a PNG or share a link. Mobile devices with Web Share support can open the system share sheet. |
@@ -63,7 +63,7 @@ With a recent Node.js installation, run the following from the project root.
 node tests/check.mjs
 ```
 
-The checks load the scripts, check the web assets, validate both language dictionaries and shared fragment encoding, check 1,728 menus, test the ground and tree projection at four screen sizes, simulate the two gaits at 30, 60 and 120 fps, check audio scheduling and verify 1,000 shuffled gift decks.
+The checks simulate coin gestures and landings, load the scripts, check the web assets, validate both language dictionaries and shared fragment encoding, check 1,728 menus, test the ground and tree projection at four screen sizes, simulate the two gaits at 30, 60 and 120 fps, check audio scheduling and verify 1,000 shuffled gift decks.
 
 The main branch contains the site in `docs/`. The release branch `gh-pages` contains the same files at its root. To publish a new release, copy the contents of `docs/` to the root of `gh-pages` and push that branch. Set **Settings → Pages → Deploy from a branch** to **gh-pages** and **/ (root)**. The site builds all share links from the address used to open it.
 

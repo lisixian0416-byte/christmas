@@ -24,3 +24,4 @@
 - [x] **Quieter ride.** Removed all harness bells from playback and the audio file. Each step plays one snow contact. The music and the six other activities keep their existing levels.
 - [x] **Project path support.** Added checks for shared cards and invitations under the `/christmas/` project path. The static files use relative links to styles, scripts, artwork, fonts and audio.
 - [x] **Soft footfalls.** The walk and trot now use 10% of the previous hoof gain, a further 20 dB reduction. Music and effects in other activities are unchanged.
+- [x] **Single-flick toss.** A quick upward stroke launches the coin before release. A short drag, click, touch, wheel or keyboard press works too. Text is optional. A second event during the flight cannot trigger another toss.
