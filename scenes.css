@@ -61,7 +61,11 @@ dialog:has(.manual-copy){overflow-wrap:anywhere}
 .water{position:absolute;inset:81% 0 0;pointer-events:none;mix-blend-mode:screen;opacity:.36;background:repeating-radial-gradient(ellipse 75% 15% at 50% 18%,transparent 0 16px,#fff6d753 21px,transparent 24px 55px);mask-image:linear-gradient(transparent,black,transparent);animation:shimmer 5s ease-in-out infinite alternate}
 @keyframes shimmer{to{transform:scale(1.12,1.16) translate(1%,4%);opacity:.22}}
 .toss-zone{position:absolute;left:50%;bottom:20%;translate:-50% 0;perspective:1000px;z-index:2}
-.projectile{display:block;width:clamp(120px,min(21svh,36vw),194px);aspect-ratio:1;touch-action:none;cursor:grab;transform-style:preserve-3d;position:relative;user-select:none}
+.projectile{display:block;width:clamp(120px,min(21svh,36vw),194px);aspect-ratio:1;touch-action:none;cursor:grab;transform-style:preserve-3d;position:relative;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.projectile:not(.airborne):before{content:"";position:absolute;inset:-16px;border-radius:50%}
+.projectile>span{pointer-events:none}
+.projectile.airborne{pointer-events:none;will-change:transform}
+.projectile:not(.airborne):hover .coin-face{filter:brightness(1.08)}
 .projectile:active{cursor:grabbing}
 .coin-rim{position:absolute;inset:1%;border-radius:50%;background:linear-gradient(75deg,#79400a,#f9cb71 30%,#744516 50%,#ffdd8c 83%,#8b4d14);transform:translateZ(var(--z))}
 .coin-face,.coin-back{display:grid;place-items:center;position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(#72461c 0 1deg,#fff2ab 1deg 2deg);box-shadow:inset 0 0 3px 1px #543513,0 0 0 1px #fcd66d,0 3px #a8712a,0 5px #de9c36,0 7px #8b4b0b,0 12px 25px #33190955,0 0 24px #ffdf7f76;backface-visibility:hidden;transform:translateZ(3px);container-type:inline-size}

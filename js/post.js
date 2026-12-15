@@ -146,18 +146,36 @@ function postcard(visitor=false) {
 }
 
 const wishes={text:''};
+
+// Distances are CSS pixels. Use the direction of the stroke even if the
+// browser only delivered a single pointermove before the mouse left the coin.
+function coinStroke(start, point, size, velocityStart=start) {
+  const dx=point.x-start.x, dy=point.y-start.y;
+  const seconds=Math.max(20,point.t-velocityStart.t)/1000;
+  const distance=Math.hypot(dx,dy);
+  const follow=Math.min(1, size*.36/Math.max(1,distance));
+  const vx=(point.x-velocityStart.x)/seconds, vy=(point.y-velocityStart.y)/seconds;
+  const upward=-dy>Math.abs(dx)*.42;
+  const flick=upward && -dy>=Math.max(12,size*.09) && vy<=-280;
+  const lift=upward && -dy>=size*.28;
+  return {vx,vy,x:dx*follow,y:dy*follow,distance,flick,lift};
+}
+
 function fountain(){
-  scene('trevi',head(T('罗马许愿池','The Trevi Fountain'),T('在金币上刻下新年愿望，向上滑动抛出。','Engrave a wish for the new year, then flick the coin upwards.'),'Fontana di Trevi')+`
+  const hint=matchMedia('(hover: hover) and (pointer: fine)').matches
+    ? T('鼠标停在金币上，向上一甩就能抛出。也可以直接点击。','Rest the pointer on the coin and flick up, or simply click it.')
+    : T('按住金币向上轻甩，或轻点抛出。','Flick the coin upwards or tap to toss it.');
+  scene('trevi',head(T('罗马许愿池','The Trevi Fountain'),hint,'Fontana di Trevi')+`
     <div class="water" aria-hidden="true"></div>
     <div class="toss-zone">
-      <button class="projectile" aria-label="${T('抛出金币','Toss the coin')}">
+      <button type="button" class="projectile" draggable="false" aria-label="${T('抛出金币','Toss the coin')}">
         ${[-2,-1,0,1,2].map(z=>`<span class="coin-rim" style="--z:${z}px"></span>`).join('')}
         <span class="coin-face"><span class="engraved"></span></span><span class="coin-back"></span>
       </button>
     </div>
     <form class="wish-form">
-      <label for="wish" class="kicker">${T('我的新年愿望','My New Year’s wish')}</label>
-      <div><input id="wish" maxlength="36" required placeholder="${T('愿新的一年……','In the new year, I wish…')}" autocomplete="off">
+      <label for="wish" class="kicker">${T('我的新年愿望（选填）','My New Year’s wish (optional)')}</label>
+      <div><input id="wish" maxlength="36" placeholder="${T('刻在金币上，或在心里默许……','Engrave it or wish in silence…')}" autocomplete="off">
       <button class="btn">${T('抛出金币','Toss coin')}</button></div>
     </form>`);
   const zone=$('.trevi'),coin=$('.projectile'),form=$('.wish-form'),input=$('#wish');
@@ -168,18 +186,12 @@ function fountain(){
     $('.engraved').classList.toggle('long',wishes.text.length>14);
   };
   input.oninput();
-  let gesture=null,flying=false;
-  const needWish=()=>{
-    if(wishes.text.trim()) return false;
-    toast(T('先写下你的愿望','Make your wish first.'));
-    input.focus({preventScroll:true});
-    return true;
-  };
+  let gesture=null, hover=null, flying=false;
   function toss(vx,vy,offX=0,offY=0){
-    if(flying||needWish())return;
+    if(flying)return;
     flying=true;
+    gesture=hover=null;
     input.blur();
-    sound.effect('coin');
     coin.style.transform='none';
     coin.classList.add('airborne');
     const plane=zone.getBoundingClientRect(),box=coin.getBoundingClientRect();
@@ -187,22 +199,24 @@ function fountain(){
     const w=plane.width,h=plane.height;
     // Ballistic motion in screen coordinates. Positive Y points down.
     const x0=originX+offX, y0=originY+offY;
-    const speed=clamp(-vy/1000,.12,2.3);
+    const speed=clamp(-vy/1000,.18,2.3);
     const g=1.82*h;
     const goalY=h*(.907-.032*speed);
     const up=Math.min(Math.sqrt(2*g*Math.max(0,y0-.11*h)), h*(.57+.26*speed));
     const duration=(up+Math.sqrt(up*up+2*g*(goalY-y0)))/g;
-    const dx=clamp(vx*.29,(w*.07-x0)/duration,(w*.93-x0)/duration);
+    const side=clamp(vx/Math.max(650,Math.abs(vy)),-1.5,1.5);
+    const dx=clamp(side*up*.55,(w*.07-x0)/duration,(w*.93-x0)/duration);
     const start=performance.now(), endX=x0+duration*dx;
+    coin.style.transform=`translate(${offX}px,${offY}px)`;
     form.style.opacity='0';form.inert=true;
     loop(now=>{
-      const u=Math.min(1,(now-start)/(duration*(reduced.matches?350:1000)));
+      const u=clamp((now-start)/(duration*(reduced.matches?350:1000)),0,1);
       const t=duration*u;
       const x=x0+dx*t-originX,y=y0-up*t+.5*g*t*t-originY;
       const angle=reduced.matches?0:u*(3+Math.round(2*speed))*360;
       coin.style.transform=`translate3d(${x}px,${y}px,0) scale(${1-.91*u}) rotateZ(${dx*.085*u}deg) rotateX(${angle}deg) rotateY(${angle*.375}deg)`;
       if(u>=1){
-        coin.hidden=true;sound.effect('splash');
+        coin.hidden=true;
         const splash=document.createElement('div');
         splash.className='splash';
         splash.style.cssText=`left:${endX}px;top:${goalY}px`;
@@ -211,36 +225,83 @@ function fountain(){
         zone.append(splash);
         later(()=>{
           form.inert=false;form.style.opacity='1';
-          form.innerHTML=`<div class="wish-done"><p>${T('愿望已落入特雷维喷泉。愿它在新年成真。','Your coin is in the fountain. May your wish come true.')}</p><button type="button" class="outline">${T('再许一个愿','Wish again')}</button></div>`;
+          form.innerHTML=`<div class="wish-done"><p role="status">${T('愿望已落入特雷维喷泉。愿它在新年成真。','Your coin is in the fountain. May your wish come true.')}</p><button type="button" class="outline">${T('再许一个愿','Wish again')}</button></div>`;
           $('button',form).onclick=()=>{wishes.text='';fountain();};
-        },930);
+        },440);
+        sound.effect('splash');
         return false;
       }
     });
+    sound.effect('coin');
   }
   form.onsubmit=e=>{e.preventDefault();toss((Math.random()-.5)*260,-915);};
+  const point=e=>({x:e.clientX,y:e.clientY,t:e.timeStamp});
+  const launch=s=>toss(s.vx,s.vy,s.x,s.y);
   coin.onpointerdown=e=>{
-    if(flying||e.button!==0)return;
-    coin.setPointerCapture(e.pointerId);
-    gesture={sx:e.clientX,sy:e.clientY,points:[[e.clientX,e.clientY,e.timeStamp]]};
+    if(flying||gesture||!e.isPrimary||e.button!==0)return;
+    e.preventDefault();
+    hover=null;
+    const start=point(e);
+    gesture={start,id:e.pointerId,size:coin.offsetWidth,trail:[start]};
+    // The scene also receives moves and releases if capture is unavailable.
+    try{coin.setPointerCapture?.(e.pointerId);}catch(error){
+      if(error.name!=='NotFoundError')throw error;
+    }
   };
-  coin.onpointermove=e=>{
-    if(!gesture)return;
-    gesture.points.push([e.clientX,e.clientY,e.timeStamp]);
-    if(gesture.points.length>14)gesture.points.shift();
-    const dx=clamp(e.clientX-gesture.sx,-zone.clientWidth*.32,zone.clientWidth*.32),dy=clamp(e.clientY-gesture.sy,-zone.clientHeight*.32,30);
-    gesture.x=dx;gesture.y=dy;
-    coin.style.transform=`translate(${dx}px,${dy}px) rotateZ(${dx*.15}deg)`;
+  // A short rest arms a hands-free mouse flick. Moving straight across the
+  // page to the text field or navigation should never spend a wish.
+  function glide(e) {
+    if(e.pointerType!=='mouse'||e.buttons){hover=null;return;}
+    const p=point(e);
+    const start=hover && p.t-hover.t>=75 ? {x:hover.x,y:hover.y,t:p.t-20} : hover?.start;
+    if(start && p.t-start.t<=175){
+      const stroke=coinStroke(start,p,coin.offsetWidth);
+      if(stroke.flick && stroke.y<=-26)return launch(stroke);
+    }
+    hover=coin.contains(e.target)?{...p,start}:null;
+  }
+  function move(e,released=false){
+    if(flying)return;
+    if(!gesture){
+      if(!released)glide(e);
+      return;
+    }
+    if(e.pointerId!==gesture.id)return;
+    // Position follows the whole drag. Speed comes from the latest motion,
+    // so holding the coin still before a flick doesn't weaken the throw.
+    const {start,size,trail}=gesture, p=point(e);
+    while(trail.length>1 && p.t-trail[0].t>90)trail.shift();
+    let from=trail[0];
+    if(p.t-from.t>90)from={...from,t:p.t-45};
+    if(released && p.x===from.x && p.y===from.y)from=start;
+    trail.push(p);
+    const stroke=coinStroke(start,p,size,from);
+    // A decisive upward stroke takes off immediately, before pointerup.
+    if(stroke.flick||stroke.lift)return launch(stroke);
+    if(released||(e.pointerType==='mouse' && !(e.buttons&1))){
+      if(stroke.distance<6)return toss(0,-950);
+      return launch(stroke);
+    }
+    coin.style.transform=`translate(${stroke.x}px,${stroke.y}px) rotateZ(${stroke.x*.15}deg)`;
+  }
+  zone.onpointermove=e=>move(e);
+  zone.onpointerup=e=>move(e,true);
+  zone.onpointerleave=()=>{hover=null;};
+  coin.onpointercancel=coin.onlostpointercapture=e=>{
+    if(gesture?.id!==e.pointerId)return;
+    gesture=null;
+    coin.style.transform='';
   };
-  coin.onpointercancel=()=>{gesture=null;coin.style.transform='';};
-  coin.onpointerup=e=>{
-    if(!gesture)return;
-    const {points,x=0,y=0}=gesture;
-    const [x1,y1,t1]=points.find(p=>p[2]>e.timeStamp-126) || points[0];
-    const dt=Math.max(22,e.timeStamp-t1);
-    gesture=null;coin.style.transform='';
-    if(y<-5||Math.abs(x)>6) toss((e.clientX-x1)*1000/dt,(e.clientY-y1)*1000/dt,x,y);
-    else toss(90,-950);
+  // Wheel direction varies with the OS's natural scrolling setting.
+  let scroll=0, lastScroll=-Infinity;
+  coin.onwheel=e=>{
+    if(flying||gesture||e.ctrlKey||e.metaKey||Math.abs(e.deltaY)<=Math.abs(e.deltaX))return;
+    e.preventDefault();
+    const unit=e.deltaMode===1?16:e.deltaMode===2?zone.clientHeight:1;
+    if(e.timeStamp-lastScroll>140)scroll=0;
+    scroll+=Math.abs(e.deltaY)*unit;
+    lastScroll=e.timeStamp;
+    if(scroll>=12)toss(e.deltaX*unit*5,-Math.min(1900,820+scroll*6));
   };
-  coin.onclick=e=>{if(e.detail===0)toss(-60,-890);};
+  coin.onclick=()=>toss(0,-950);
 }
